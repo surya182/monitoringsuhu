@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DCEMS.Api/DCEMS.Api.csproj" />
+  <Project Path="DCEMS.Worker/DCEMS.Worker.csproj" />
+</Solution>

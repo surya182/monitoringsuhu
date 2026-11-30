@@ -1,0 +1,6 @@
+@DCEMS.Api_HostAddress = http://localhost:5028
+
+GET {{DCEMS.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
