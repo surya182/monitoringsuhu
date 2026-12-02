@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using DCEMS.Shared;
+using DCEMS.Shared.Services;
 using DCEMS.Api.Hubs;
+using DCEMS.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,8 +11,25 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"), 
         b => b.MigrationsAssembly("DCEMS.Api")));
 
+// Configure CORS for Frontend & SignalR
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:4173"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendPolicy", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
 // Add services to the container.
-builder.Services.AddControllers(); // Added this line
+builder.Services.AddSingleton<SerialPortRegistry>();
+builder.Services.AddSingleton<IEmailNotificationService, SmtpEmailNotificationService>();
+builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddSignalR();
 
@@ -23,6 +42,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // app.UseHttpsRedirection(); // Disabled for local HTTP testing
+
+app.UseCors("FrontendPolicy");
 
 // Map SignalR Hub
 app.MapHub<SensorHub>("/sensorHub");

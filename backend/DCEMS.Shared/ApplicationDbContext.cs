@@ -13,6 +13,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<Sensor> Sensors { get; set; } = null!;
     public DbSet<SensorReading> SensorReadings { get; set; } = null!;
     public DbSet<AlertLog> AlertLogs { get; set; } = null!;
+    public DbSet<DeviceConfig> DeviceConfigs { get; set; } = null!;
+    public DbSet<EmailSettings> EmailSettings { get; set; } = null!;
+    public DbSet<EmailRecipient> EmailRecipients { get; set; } = null!;
+    public DbSet<ReportSettings> ReportSettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,8 +25,10 @@ public class ApplicationDbContext : DbContext
         // Configure SensorReading table with BIGSERIAL for Id
         modelBuilder.Entity<SensorReading>()
             .Property(s => s.Id)
-            .UseIdentityColumn();
+            .UseIdentityByDefaultColumn();
 
-        // Seed logic or other specific configurations can go here
+        modelBuilder.Entity<EmailRecipient>()
+            .HasIndex(r => r.Email)
+            .IsUnique();
     }
 }

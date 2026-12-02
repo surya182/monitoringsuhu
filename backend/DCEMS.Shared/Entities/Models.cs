@@ -13,7 +13,7 @@ public class Sensor
     public string Name { get; set; } = string.Empty;
     
     [Required]
-    [MaxLength(10)]
+    [MaxLength(50)]
     public string SerialPort { get; set; } = string.Empty;
     
     public int BaudRate { get; set; } = 9600;

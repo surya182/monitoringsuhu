@@ -1,18 +1,147 @@
-import React from 'react'
+import React, { useCallback, useEffect, useState } from 'react';
+import MainContent from './components/layout/MainContent';
+import Navbar from './components/layout/Navbar';
+import Sidebar from './components/layout/Sidebar';
+import { ToastProvider, useToast } from './context/ToastContext';
+import AlertLogs from './pages/AlertLogs';
+import ConfigSettings, { type SettingsTab } from './pages/ConfigSettings';
+import Dashboard from './pages/Dashboard';
+import Reports from './pages/Reports';
+import SensorManagement from './pages/SensorManagement';
+import { alertService } from './services/alertService';
+import { signalrService } from './services/signalrService';
+import type { AlertLog, RoutePath } from './types';
 
-function App() {
-  return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-      <div className="bg-white p-8 rounded-lg shadow-md">
-        <h1 className="text-3xl font-bold text-blue-600">DCEMS Dashboard</h1>
-        <p className="mt-4 text-gray-600">Selamat datang di sistem monitoring suhu dan kelembapan.</p>
-        <div className="mt-6 p-4 border border-gray-200 rounded">
-          <p className="text-sm font-semibold">Status Sistem:</p>
-          <p className="text-sm text-green-600">Online (Waiting for SignalR connection...)</p>
-        </div>
-      </div>
-    </div>
-  )
+function resolveRoute(pathname: string): RoutePath {
+  if (pathname === '/sensors') return '/sensors';
+  if (pathname === '/alerts') return '/alerts';
+  if (pathname === '/reports') return '/reports';
+  if (pathname === '/settings') return '/settings';
+  return '/';
 }
 
-export default App
+const AppShell: React.FC = () => {
+  const { pushToast } = useToast();
+  const [currentPath, setCurrentPath] = useState<RoutePath>(() =>
+    resolveRoute(window.location.pathname)
+  );
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('serial');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLiveConnected, setIsLiveConnected] = useState(false);
+  const [alerts, setAlerts] = useState<AlertLog[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(true);
+
+  const navigate = useCallback((path: RoutePath) => {
+    setCurrentPath(path);
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+  }, []);
+
+  const openReportSettings = useCallback(() => {
+    setSettingsTab('report');
+    navigate('/settings');
+  }, [navigate]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setCurrentPath(resolveRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const loadAlerts = useCallback(async () => {
+    setAlertsLoading(true);
+    const { data } = await alertService.getAlertLogs();
+    setAlerts(data);
+    setAlertsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadAlerts();
+  }, [loadAlerts]);
+
+  useEffect(() => {
+    const unsubStatus = signalrService.subscribeStatus(setIsLiveConnected);
+    const unsubAlerts = signalrService.subscribeAlerts((newAlert) => {
+      setAlerts((prev) => [newAlert, ...prev]);
+      pushToast({
+        variant: newAlert.severity === 'CRITICAL' ? 'error' : 'warning',
+        title:
+          newAlert.severity === 'CRITICAL'
+            ? `Alert Kritis: ${newAlert.sensorName}`
+            : `Peringatan: ${newAlert.sensorName}`,
+        description: newAlert.message,
+      });
+    });
+
+    void signalrService.connect();
+
+    return () => {
+      unsubStatus();
+      unsubAlerts();
+    };
+  }, [pushToast]);
+
+  const urgentAlertCount = alerts.filter(
+    (a) => a.severity === 'CRITICAL' || a.severity === 'WARNING'
+  ).length;
+
+  return (
+    <div className="print-shell-reset flex h-screen w-full overflow-hidden bg-[#f6f8fc]">
+      <Sidebar
+        currentPath={currentPath}
+        onNavigate={navigate}
+        alertCount={urgentAlertCount}
+        isLiveConnected={isLiveConnected}
+        isOpenMobile={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
+      />
+
+      <div className="print-shell-reset flex min-w-0 flex-1 flex-col overflow-hidden">
+        <Navbar
+          currentPath={currentPath}
+          alertCount={urgentAlertCount}
+          isLiveConnected={isLiveConnected}
+          onNavigate={navigate}
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+        />
+
+        <MainContent>
+          {currentPath === '/' && (
+            <Dashboard
+              alertCount={urgentAlertCount}
+              isLiveConnected={isLiveConnected}
+              onNavigate={navigate}
+            />
+          )}
+          {currentPath === '/sensors' && <SensorManagement />}
+          {currentPath === '/alerts' && (
+            <AlertLogs
+              alerts={alerts}
+              loading={alertsLoading}
+              onRefresh={() => void loadAlerts()}
+            />
+          )}
+          {currentPath === '/reports' && (
+            <Reports onOpenReportSettings={openReportSettings} />
+          )}
+          {currentPath === '/settings' && (
+            <ConfigSettings key={settingsTab} initialTab={settingsTab} />
+          )}
+        </MainContent>
+      </div>
+    </div>
+  );
+};
+
+const App: React.FC = () => {
+  return (
+    <ToastProvider>
+      <AppShell />
+    </ToastProvider>
+  );
+};
+
+export default App;

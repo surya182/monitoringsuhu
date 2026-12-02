@@ -18,6 +18,7 @@ public class SensorController(ApplicationDbContext dbContext) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Sensor>> CreateSensor(Sensor sensor)
     {
+        sensor.CreatedAt = NormalizeToUtc(sensor.CreatedAt);
         dbContext.Sensors.Add(sensor);
         await dbContext.SaveChangesAsync();
         return CreatedAtAction(nameof(GetSensors), new { id = sensor.Id }, sensor);
@@ -27,9 +28,24 @@ public class SensorController(ApplicationDbContext dbContext) : ControllerBase
     public async Task<ActionResult<Sensor>> UpdateSensor(Guid id, Sensor sensor)
     {
         if (id != sensor.Id) return BadRequest("ID mismatch");
-        
+
+        sensor.CreatedAt = NormalizeToUtc(sensor.CreatedAt);
         dbContext.Sensors.Update(sensor);
-        await dbContext.SaveChangesAsync();
+
+        try
+        {
+            await dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (!await dbContext.Sensors.AnyAsync(s => s.Id == id))
+            {
+                return NotFound();
+            }
+
+            throw;
+        }
+
         return Ok(sensor);
     }
 
@@ -51,12 +67,14 @@ public class SensorController(ApplicationDbContext dbContext) : ControllerBase
 
         if (start_time.HasValue)
         {
-            query = query.Where(r => r.Timestamp >= start_time.Value);
+            var startUtc = NormalizeToUtc(start_time.Value);
+            query = query.Where(r => r.Timestamp >= startUtc);
         }
 
         if (end_time.HasValue)
         {
-            query = query.Where(r => r.Timestamp <= end_time.Value);
+            var endUtc = NormalizeToUtc(end_time.Value);
+            query = query.Where(r => r.Timestamp <= endUtc);
         }
 
         var readings = await query.OrderBy(r => r.Timestamp).ToListAsync();
@@ -64,15 +82,41 @@ public class SensorController(ApplicationDbContext dbContext) : ControllerBase
     }
 
     [HttpGet("alerts")]
-    public async Task<ActionResult<IEnumerable<AlertLog>>> GetAlerts([FromQuery] string? severity)
+    public async Task<ActionResult<IEnumerable<object>>> GetAlerts([FromQuery] string? severity)
     {
-        var query = dbContext.AlertLogs.AsQueryable();
+        var query = dbContext.AlertLogs
+            .AsNoTracking()
+            .Include(a => a.Sensor)
+            .AsQueryable();
 
         if (!string.IsNullOrEmpty(severity))
         {
-            query = query.Where(a => a.Severity.Equals(severity, StringComparison.OrdinalIgnoreCase));
+            var normalizedSeverity = severity.ToLower();
+            query = query.Where(a => a.Severity != null && a.Severity.ToLower() == normalizedSeverity);
         }
 
-        return Ok(await query.OrderByDescending(a => a.CreatedAt).ToListAsync());
+        var alerts = await query
+            .OrderByDescending(a => a.CreatedAt)
+            .Select(a => new
+            {
+                a.Id,
+                a.SensorId,
+                SensorName = a.Sensor != null ? a.Sensor.Name : null,
+                a.AlertType,
+                a.Value,
+                a.Severity,
+                a.NotificationSent,
+                a.CreatedAt
+            })
+            .ToListAsync();
+
+        return Ok(alerts);
     }
+
+    private static DateTime NormalizeToUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
 }
