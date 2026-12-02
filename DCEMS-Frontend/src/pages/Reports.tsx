@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
+  DatabaseZap,
   Download,
   Droplets,
   FileSpreadsheet,
@@ -28,6 +29,7 @@ import type {
 
 interface ReportsProps {
   onOpenReportSettings: () => void;
+  onOpenAdminData: () => void;
 }
 
 const MONTH_OPTIONS = [
@@ -52,7 +54,7 @@ const SNAPSHOT_MODE_OPTIONS: Array<{ value: ReportSnapshotMode; label: string }>
   { value: 'average', label: 'Rata-rata Harian' },
 ];
 
-const Reports: React.FC<ReportsProps> = ({ onOpenReportSettings }) => {
+const Reports: React.FC<ReportsProps> = ({ onOpenReportSettings, onOpenAdminData }) => {
   const { pushToast } = useToast();
 
   const [sensors, setSensors] = useState<Sensor[]>([]);
@@ -231,6 +233,15 @@ const Reports: React.FC<ReportsProps> = ({ onOpenReportSettings }) => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenAdminData}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs font-semibold text-amber-800 transition hover:border-amber-300 hover:bg-amber-100/70"
+            >
+              <DatabaseZap className="h-3.5 w-3.5 text-amber-600" />
+              Perbaiki / Isi Data
+            </button>
+
             <button
               type="button"
               onClick={onOpenReportSettings}

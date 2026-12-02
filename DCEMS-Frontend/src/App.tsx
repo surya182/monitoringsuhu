@@ -4,6 +4,7 @@ import Navbar from './components/layout/Navbar';
 import Sidebar from './components/layout/Sidebar';
 import { ToastProvider, useToast } from './context/ToastContext';
 import AlertLogs from './pages/AlertLogs';
+import AdminDataMaintenance from './pages/AdminDataMaintenance';
 import ConfigSettings, { type SettingsTab } from './pages/ConfigSettings';
 import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
@@ -16,6 +17,7 @@ function resolveRoute(pathname: string): RoutePath {
   if (pathname === '/sensors') return '/sensors';
   if (pathname === '/alerts') return '/alerts';
   if (pathname === '/reports') return '/reports';
+  if (pathname === '/admin') return '/admin';
   if (pathname === '/settings') return '/settings';
   return '/';
 }
@@ -125,7 +127,13 @@ const AppShell: React.FC = () => {
             />
           )}
           {currentPath === '/reports' && (
-            <Reports onOpenReportSettings={openReportSettings} />
+            <Reports
+              onOpenReportSettings={openReportSettings}
+              onOpenAdminData={() => navigate('/admin')}
+            />
+          )}
+          {currentPath === '/admin' && (
+            <AdminDataMaintenance onOpenReports={() => navigate('/reports')} />
           )}
           {currentPath === '/settings' && (
             <ConfigSettings key={settingsTab} initialTab={settingsTab} />

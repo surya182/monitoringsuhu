@@ -3,6 +3,7 @@ import {
   Activity,
   BellRing,
   Cpu,
+  DatabaseZap,
   FileText,
   LayoutDashboard,
   Radio,
@@ -49,6 +50,12 @@ const MENU_ITEMS: Array<{
     description: 'Formulir PDF bulanan',
     path: '/reports',
     Icon: FileText,
+  },
+  {
+    name: 'Admin Data',
+    description: 'Isi & repair data',
+    path: '/admin',
+    Icon: DatabaseZap,
   },
   {
     name: 'Pengaturan',

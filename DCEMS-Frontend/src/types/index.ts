@@ -1,4 +1,4 @@
-export type RoutePath = '/' | '/sensors' | '/alerts' | '/reports' | '/settings';
+export type RoutePath = '/' | '/sensors' | '/alerts' | '/reports' | '/admin' | '/settings';
 
 export interface Sensor {
   id: string;
@@ -217,4 +217,162 @@ export interface MonthlyReportResponse {
   timezoneOffsetHours: number;
   summary: MonthlyReportSummary;
   rows: MonthlyReportRow[];
+}
+
+export type AdminDayStatus = 'OK' | 'MISSING' | 'OUT_OF_THRESHOLD';
+
+export interface AdminThresholdBounds {
+  minTemp: number;
+  maxTemp: number;
+  minHumidity: number;
+  maxHumidity: number;
+}
+
+export interface AdminSuggestedRange {
+  tempMin: number;
+  tempMax: number;
+  humidityMin: number;
+  humidityMax: number;
+  basedOnExistingData: boolean;
+}
+
+export interface AdminAuditSummary {
+  totalDays: number;
+  daysWithData: number;
+  missingDaysCount: number;
+  totalReadings: number;
+  outOfThresholdReadingsCount: number;
+  daysWithOutOfThresholdCount: number;
+  outOfRangeTempCount: number;
+  outOfRangeHumidityCount: number;
+}
+
+export interface AdminDailyAuditRow {
+  dateIso: string;
+  dateFormatted: string;
+  status: AdminDayStatus;
+  readingCount: number;
+  outOfThresholdCount: number;
+  firstReadingId: number | null;
+  firstTimeFormatted: string;
+  firstTemperature: number | null;
+  firstHumidity: number | null;
+  firstTempOutOfRange: boolean;
+  firstHumidityOutOfRange: boolean;
+  minTemp: number | null;
+  maxTemp: number | null;
+  minHumidity: number | null;
+  maxHumidity: number | null;
+}
+
+export interface AdminAnomalyRow {
+  id: number;
+  dateIso: string;
+  dateFormatted: string;
+  timeFormatted: string;
+  temperature: number;
+  humidity: number;
+  tempOutOfRange: boolean;
+  humidityOutOfRange: boolean;
+  reason: string;
+}
+
+export interface AdminDataAuditResponse {
+  sensorId: string | null;
+  sensorName: string;
+  serialPort: string;
+  sensorLocation: string;
+  sensorTempThreshold: number | null;
+  sensorHumidityThreshold: number | null;
+  startDate: string;
+  endDate: string;
+  timezoneOffsetHours: number;
+  thresholds: AdminThresholdBounds;
+  suggestedRange: AdminSuggestedRange;
+  summary: AdminAuditSummary;
+  missingDates: string[];
+  dailyBreakdown: AdminDailyAuditRow[];
+  anomalies: AdminAnomalyRow[];
+  totalAnomaliesCount: number;
+}
+
+export interface CloneDayDataPayload {
+  sensorId: string;
+  sourceDate: string;
+  targetDate: string;
+  dryRun: boolean;
+}
+
+export interface CloneDaySampleRow {
+  sourceDateFormatted: string;
+  sourceTimeFormatted: string;
+  targetDateFormatted: string;
+  targetTimeFormatted: string;
+  temperature: number;
+  humidity: number;
+}
+
+export interface CloneDayDataResponse {
+  dryRun: boolean;
+  sourceDate: string;
+  sourceDateFormatted: string;
+  targetDate: string;
+  targetDateFormatted: string;
+  readingsCount: number;
+  firstTimeFormatted: string;
+  lastTimeFormatted: string;
+  firstTemperature: number;
+  firstHumidity: number;
+  minTemp: number;
+  maxTemp: number;
+  avgTemp: number;
+  minHumidity: number;
+  maxHumidity: number;
+  avgHumidity: number;
+  sampleRows: CloneDaySampleRow[];
+}
+
+export interface RepairThresholdDataPayload {
+  sensorId: string;
+  startDate: string;
+  endDate: string;
+  minTemp: number;
+  maxTemp: number;
+  minHumidity: number;
+  maxHumidity: number;
+  targetMinTemp: number;
+  targetMaxTemp: number;
+  targetMinHumidity: number;
+  targetMaxHumidity: number;
+  maxTempStep: number;
+  maxHumidityStep: number;
+  repairTemperature: boolean;
+  repairHumidity: boolean;
+  cleanRelatedAlerts: boolean;
+  seed?: number;
+  dryRun: boolean;
+}
+
+export interface RepairPreviewChange {
+  id: number;
+  dateIso: string;
+  dateFormatted: string;
+  timeFormatted: string;
+  oldTemperature: number;
+  newTemperature: number;
+  oldHumidity: number;
+  newHumidity: number;
+  tempChanged: boolean;
+  humidityChanged: boolean;
+}
+
+export interface RepairThresholdDataResponse {
+  dryRun: boolean;
+  seedUsed: number;
+  totalReadingsScanned: number;
+  readingsRepaired: number;
+  tempRepairedCount: number;
+  humidityRepairedCount: number;
+  alertsCleanedCount: number;
+  previewChanges: RepairPreviewChange[];
 }

@@ -27,6 +27,10 @@ const PAGE_META: Record<RoutePath, { title: string; subtitle: string }> = {
     title: 'Laporan Monitoring',
     subtitle: 'Pratinjau & cetak formulir laporan suhu ruangan server (1 halaman A4)',
   },
+  '/admin': {
+    title: 'Admin Pemeliharaan Data',
+    subtitle: 'Isi data harian yang hilang & perbaiki pembacaan di luar batas threshold',
+  },
   '/settings': {
     title: 'Pengaturan Sistem',
     subtitle: 'Konfigurasi gateway serial COM, email SMTP, & template laporan',
