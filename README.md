@@ -1,387 +1,242 @@
 # DCEMS — Data Center Environmental Monitoring System
 
-[![Status](https://img.shields.io/badge/status-bootstrapped-green)](.) 
-[![Backend](https://img.shields.io/badge/backend-.NET%2010%20LTS-blue.svg)](.)
-[![Frontend](https://img.shields.io/badge/frontend-React%2BTypeScript-emerald.svg)](.)
-[![Database](https://img.shields.io/badge/database-PostgreSQL-success.svg)](.)
+[![Backend](https://img.shields.io/badge/backend-.NET%2010-512BD4.svg)](https://dotnet.microsoft.com/)
+[![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20TypeScript-61DAFB.svg)](https://react.dev/)
+[![Database](https://img.shields.io/badge/database-PostgreSQL-336791.svg)](https://www.postgresql.org/)
+[![Realtime](https://img.shields.io/badge/realtime-SignalR-0078D4.svg)](https://learn.microsoft.com/aspnet/core/signalr/introduction)
 
-> **Data Center Environmental Monitoring System** — Aplikasi monitoring suhu dan kelembapan ruang data center melalui sensor yang terhubung menggunakan USB Serial.
+> **Data Center Environmental Monitoring System (DCEMS)** — Real-time temperature and humidity monitoring for data center rooms via USB-Serial sensors, featuring live SignalR updates, threshold alerting with SMTP email notifications, monthly printable reports, and administrative data maintenance tools.
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
-- [About Project](#about-project)
-- [Features](#features)
+- [Overview](#overview)
+- [Implemented Features](#implemented-features)
 - [Technology Stack](#technology-stack)
 - [Project Structure](#project-structure)
-- [Development Roadmap](#development-roadmap)
-- [Status & Implementation](#status--implementation)
-- [Configuration (Sensor Settings)](#configuration-sensor-settings)
-- [Documentation](#documentation)
+- [Serial Protocol & Data Parsing](#serial-protocol--data-parsing)
+- [API & SignalR Endpoints](#api--signalr-endpoints)
 - [Getting Started](#getting-started)
+- [Configuration](#configuration)
+- [Documentation](#documentation)
 
 ---
 
-## About Project
+## Overview
 
-DCEMS adalah aplikasi monitoring real-time untuk **suhu dan kelembapan ruang data center**. Sistem ini terhubung dengan sensor via USB Serial untuk collect environmental data secara continuous, menampilkan dashboard interaktif, mengirim alert notification melalui email Microsoft 365, dan menghasilkan daily snapshot report.
+DCEMS consists of three coordinated components:
 
-### Target Users
-- **Data Center Operators** — Monitoring kondisi lingkungan real-time
-- **System Administrators** — Manage configuration dan user accounts
-- **IT Stakeholders** — View historical data dan reports via dashboard
-
-### Why DCEMS?
-- ✅ **Real-time Monitoring** — Dashboard dengan live charts via SignalR WebSocket
-- ✅ **Alert Notifications** — Email alerts via Microsoft Graph API saat threshold exceeded
-- ✅ **Historical Data** — PostgreSQL untuk time-series storage dan analysis
-- ✅ **Daily Reports** — Automatic snapshot pada 09:00 WITA untuk reporting
-- ✅ **Secure LAN Access** — Access via intranet untuk security
+1. **`DCEMS.Worker`** — A .NET 10 background worker service that reads data from the active USB-Serial COM port, parses temperature and humidity readings, persists them to PostgreSQL, evaluates alert thresholds, dispatches SMTP alert emails, and broadcasts live updates and available COM ports to `DCEMS.Api` via SignalR.
+2. **`DCEMS.Api`** — An ASP.NET Core (.NET 10) Web API and SignalR hub (`/sensorHub`) serving sensor data, historical readings, alert logs, device/email/report configuration, monthly reports, and admin data maintenance endpoints.
+3. **`DCEMS-Frontend`** — A React 19 + TypeScript + Vite SPA styled with Tailwind CSS v4, providing a live monitoring dashboard, sensor management, alert logs, printable monthly reports, admin data maintenance, and system settings.
 
 ---
 
-## Features
+## Implemented Features
 
-Berikut adalah fitur-fitur yang direncanakan untuk DCEMS:
+| Area | Route / Component | Capabilities |
+|---|---|---|
+| **Live Dashboard** | `/` (`Dashboard.tsx`) | Real-time temperature & humidity readings, live charts (Recharts), SignalR connection status, and urgent alert count |
+| **Sensor Management** | `/sensors` (`SensorManagement.tsx`) | Create, edit, and delete sensors; configure per-sensor temperature & humidity thresholds; view historical readings |
+| **Alert Logs** | `/alerts` (`AlertLogs.tsx`) | View `WARNING` and `CRITICAL` temperature/humidity threshold alerts with real-time toast notifications via SignalR |
+| **Monthly Reports** | `/reports` (`Reports.tsx`, `ReportDocument.tsx`) | Generate monthly environmental reports with summary statistics (min/max/avg), timezone offset (default UTC+8 / WITA), customizable header/logo/signatories, and print-ready layout |
+| **Admin Data Maintenance** | `/admin` (`AdminDataMaintenance.tsx`) | Monthly data audit, clone-day readings, repair threshold breaches, and inline editing of individual `SensorReading` records |
+| **System Settings** | `/settings` (`ConfigSettings.tsx`) | Configure active serial port (`DeviceConfig` with live COM port discovery), SMTP email settings & recipients, and report document settings |
 
-### Core Monitoring Features ⏸️ (To Be Implemented)
-
-| Feature | Description | Status |
-|---------|-------------|--------|
-| Real-time Dashboard | Live temperature & humidity charts via SignalR | NOT IMPLEMENTED |
-| Sensor Data Ingestion | USB Serial COM port data parsing | NOT IMPLEMENTED |
-| Historical Data Storage | PostgreSQL time-series database | NOT IMPLEMENTED |
-| Alert System | Threshold-based email notifications (Microsoft 365) | NOT IMPLEMENTED |
-| Daily Snapshot Report | Automatic report generation pada 09:00 WITA | NOT IMPLEMENTED |
-| User Management | Role-based access control (Admin, Operator, Viewer) | NOT IMPLEMENTED |
-
-### Configuration Features ⏸️ (To Be Implemented)
-
-| Feature | Description | Status |
-|---------|-------------|--------|
-| Serial Port Config | Configure COM port, baud rate, data format | NOT IMPLEMENTED |
-| Alert Threshold Settings | Set temperature/humidity thresholds per zone | NOT IMPLEMENTED |
-| Email Recipients Management | Configure notification recipients | NOT IMPLEMENTED |
-| Sensor Management | Add/remove sensors via UI | NOT IMPLEMENTED |
-
-### System Features
-
-| Feature | Description | Status |
-|---------|-------------|--------|
-| Health Check Endpoint | `/api/v1/health` for load balancing | PLANNED |
-| SSL/TLS Encryption | HTTPS for all API communication | PLANNED |
-| Audit Trail | Alert log untuk compliance | PLANNED |
+### Email Alerting Behavior
+- Threshold breaches (`TEMPERATURE` and `HUMIDITY`) are evaluated by `DCEMS.Worker` and logged to `AlertLogs`.
+- Email notifications are sent via **SMTP** (`SmtpEmailNotificationService` using `System.Net.Mail`), governed by `AlertNotificationPolicy` (configurable cooldown in minutes, `NotifyOnWarning`, `NotifyOnCritical`, and active `EmailRecipients`).
 
 ---
 
 ## Technology Stack
 
-### Backend ⏸️ (Not Yet Implemented)
-- **Runtime:** [.NET 10 LTS](https://learn.microsoft.com/dotnet/core/) — Enterprise-ready, production-grade
-- **Framework:** [ASP.NET Core Web API](https://learn.microsoft.com/aspnet/core/) — RESTful API dengan high performance
-- **Worker Service:** [.NET Worker Service](https://learn.microsoft.com/dotnet/core/extend/worker-services) — Background processing untuk serial data & periodic sampling
-- **ORM:** [Entity Framework Core](https://learn.microsoft.com/ef/) — Database ORM dengan migrations support
+### Backend (`backend/`)
+- **Runtime:** .NET 10 (`net10.0`)
+- **Web API & Realtime:** ASP.NET Core Web API, SignalR Hub (`/sensorHub`), OpenAPI (`Microsoft.AspNetCore.OpenApi`)
+- **Background Worker:** .NET Worker Service (`BackgroundService`), `System.IO.Ports`, `Microsoft.AspNetCore.SignalR.Client`
+- **Database & ORM:** PostgreSQL with Entity Framework Core 9 (`Npgsql.EntityFrameworkCore.PostgreSQL`)
 
-### Frontend ⏸️ (Not Yet Implemented)
-- **Framework:** [React 18+](https://react.dev/) — UI framework dengan component-based architecture
-- **Language:** [TypeScript](https://www.typescriptlang.org/) — Type-safe development
-- **Build Tool:** [Vite](https://vitejs.dev/) — Fast development server dengan hot module replacement
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/) — Utility-first CSS framework
-- **Charts:** [Recharts](https://recharts.org/) — Data visualization library
-- **Realtime:** [SignalR Client](https://learn.microsoft.com/dotnet/aspnet/signalr/client) — WebSocket connection untuk real-time updates
-
-### Database
-- **Engine:** [PostgreSQL 15+](https://www.postgresql.org/) — ACID compliant, excellent time-series support
-- **ORM Provider:** [Npgsql](https://www.npgsql.org/) — PostgreSQL driver for .NET
-
-### External Services
-- **Email Notification:** [Microsoft Graph API](https://learn.microsoft.com/graph/) — Secure OAuth2 authentication untuk send email ke Microsoft 365 tenants
-- **Version Control:** Git
-
-### Deployment (TBD)
-- **Option A:** IIS + Static Files (recommended for LAN production)
-- **Option B:** Docker Compose (development/staging)
-- **Option C:** Azure App Service (cloud with LAN access)
-
-**Note:** Deployment strategy masih TBD. Lihat [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) untuk detail.
+### Frontend (`DCEMS-Frontend/`)
+- **Framework:** React 19 (`react` ^19.3.1) + TypeScript
+- **Build Tool:** Vite 8
+- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`)
+- **Charts & Icons:** Recharts, Lucide React
+- **Realtime Client:** `@microsoft/signalr`
+- **Linter:** `oxlint`
 
 ---
 
 ## Project Structure
 
+```text
+monitoringsuhu/
+├── backend/
+│   ├── DCEMS_Backend.slnx              # .NET solution file
+│   ├── DCEMS.Api/                      # ASP.NET Core Web API & SignalR Hub
+│   │   ├── Controllers/
+│   │   │   ├── AdminDataController.cs  # /api/admin/data (audit, clone-day, repair, edit)
+│   │   │   ├── ConfigController.cs     # /api/config (DeviceConfig & live COM ports)
+│   │   │   ├── EmailController.cs      # /api/email (SMTP settings, test email, recipients)
+│   │   │   ├── ReportController.cs     # /api/report (report settings & monthly report)
+│   │   │   └── SensorController.cs     # /api/sensor (sensors, history, alerts)
+│   │   ├── Hubs/
+│   │   │   └── SensorHub.cs            # SignalR hub (/sensorHub)
+│   │   ├── Migrations/                 # EF Core PostgreSQL migrations
+│   │   ├── Services/
+│   │   │   └── SerialPortRegistry.cs   # Tracks worker-reported COM ports
+│   │   └── Program.cs
+│   ├── DCEMS.Shared/                   # Shared DbContext, Entities, and Services
+│   │   ├── Entities/
+│   │   │   ├── DeviceConfig.cs
+│   │   │   ├── EmailModels.cs          # EmailSettings, EmailRecipient
+│   │   │   ├── Models.cs               # Sensor, SensorReading, AlertLog
+│   │   │   └── ReportSettings.cs
+│   │   ├── Services/
+│   │   │   ├── AlertNotificationPolicy.cs
+│   │   │   ├── IEmailNotificationService.cs
+│   │   │   ├── SensorDataMaintenanceEngine.cs
+│   │   │   └── SmtpEmailNotificationService.cs
+│   │   └── ApplicationDbContext.cs
+│   └── DCEMS.Worker/                   # Serial port ingestion & alert worker
+│       ├── Program.cs
+│       └── Worker.cs
+├── DCEMS-Frontend/                     # React + TypeScript + Vite SPA
+│   ├── src/
+│   │   ├── components/                 # Layout, report, and settings components
+│   │   ├── context/                    # ToastContext
+│   │   ├── pages/                      # Dashboard, SensorManagement, AlertLogs, Reports, AdminDataMaintenance, ConfigSettings
+│   │   ├── services/                   # REST API & SignalR client services
+│   │   ├── types/
+│   │   └── App.tsx
+│   ├── .env.example
+│   ├── package.json
+│   └── vite.config.ts
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── Microsoft_Graph_Integration.md  # Reference note (current impl uses SMTP)
+│   └── UI_UX_Wireframes/
+│       └── Wireframes.md
+├── .env
+├── .env.production
+└── README.md
 ```
-monitoring-suhu-drc/
-├── .agent/                          ← Agent memory (WAJIB dibaca!)
-│   ├── PROJECT_RULES.md            ← Aturan wajib untuk semua agen
-│   ├── PROJECT_STATE.md            ← Status terkini proyek ⭐ START HERE
-│   ├── TASKS.md                    ← Roadmap lengkap dengan milestones
-│   ├── DECISIONS.md                ← Keputusan teknis yang sudah diambil
-│   ├── HANDOFF.md                  ← Panduan handoff ke agen berikutnya
-│   ├── ARCHITECTURE.md             ← Arsitektur sistem overview
-│   └── KNOWN_ISSUES.md             ← Masalah & limitations yang diketahui
-│
-├── docs/                            ← Technical documentation
-│   ├── SRS.md                      ← Software Requirements Specification
-│   ├── ERD.md                      ← Entity Relationship Diagram
-│   ├── API_SPEC.md                 ← REST API specification
-│   ├── DATABASE_DESIGN.md          ← Database schema detail
-│   ├── DEPLOYMENT.md               ← Deployment guide
-│   └── TEST_PLAN.md                ← Testing plan & strategies
-│
-├── src/                             ← Source code (BELUM ADA)
-│   ├── DCEMS.API/                   ← .NET Web API project
-│   ├── DCEMS.Worker/               ← .NET Worker Service project
-│   └── DCEMS-Frontend/             ← React TypeScript SPA (belum dibuat)
-│
-├── tests/                           ← Test files (BELUM ADA)
-│   ├── unit/                       ← Unit test cases (.NET + React)
-│   └── integration/                ← Integration & E2E tests
-│
-├── database/                        ← Database scripts
-│   └── migrations/                 ← EF Core migrations / SQL scripts
-│
-└── deployment/                      ← Deployment configurations
-    ├── iis/                        ← IIS hosting configs (if Option A)
-    └── docker/                    ← Dockerfiles & compose.yml (if Option B/C)
-```
-
-**Legend:**
-- ⭐ — **START HERE!** Baca file ini dulu untuk memahami status proyek
-- 📖 — Documentation files (read-only, no code in here yet)
-- 🔒 — Agent memory yang harus dibaca sebelum kerja (WAJIB!)
 
 ---
 
-## Development Roadmap
+## Serial Protocol & Data Parsing
 
-Lihat [`TASKS.md`](.agent/TASKS.md) untuk detail roadmap lengkap.
+`DCEMS.Worker` polls the active `DeviceConfig` from PostgreSQL (port name, baud rate, data bits, parity, stop bits) and supports the following incoming serial formats in `Worker.ParseSensorData`:
 
-### Current Phase: Bootstrap & Documentation ✅
+1. **Framed protocol (default hardware format):**
+   ```text
+   *A21.50#*B58.32#
+   ```
+   (`*A<temperature>#` and `*B<humidity>#`, buffered across partial reads)
+2. **JSON:** `{"temperature": 24.5, "humidity": 52.0}` or `{"temp": 24.5, "hum": 52.0}`
+3. **Labeled text:** `Temp: 25.5, Hum: 48.2`, `Suhu: 25.5, Kelembapan: 48.2`, or `T:25.5 H:48.2`
+4. **CSV:** `25.5,48.2` or `25.5;48.2`
+5. **Plain temperature value:** `25.5` or `25.5°C`
 
-**Status:** SELESAI  
-**Tanggal Selesai:** 2026-11-20
-
-#### What's Been Completed
-- [x] Struktur folder proyek dibuat (.agent/, docs/, src/, tests/, database/, deployment/)
-- [x] Dokumentasi agent memory (7 files) untuk governance
-- [x] Technical documentation (6 files) untuk referensi teknis
-- [x] README.md ini dengan informasi proyek lengkap
-- [x] .gitignore untuk .NET + Node.js + React environment
-- [x] Git repository sudah terinisialisasi
-
-#### What's Next
-**TASK 01: Technical Design Deep Dive** — Konfirmasi hardware, detail spesifikasi, finalisasi architecture.
-
-Lihat [`.agent/TASKS.md`](.agent/TASKS.md) untuk roadmap lengkap dengan semua task phases.
+If no `Sensor` record matches the active `PortName`, `DCEMS.Worker` automatically creates a default sensor entry (`TempThreshold: 27.0`, `HumidityThreshold: 60.0`) so incoming readings are persisted immediately.
 
 ---
 
-## Status & Implementation
+## API & SignalR Endpoints
 
-### ⚠️ IMPORTANT: Project Is Still In Bootstrap Phase!
+### REST API (`http://localhost:5028/api`)
+- **Sensors:** `GET /api/sensor`, `POST /api/sensor`, `PUT /api/sensor/{id}`, `DELETE /api/sensor/{id}`, `GET /api/sensor/{id}/history`, `GET /api/sensor/alerts`
+- **Device Config:** `GET /api/config`, `GET /api/config/ports`, `POST /api/config/select-port`, `POST /api/config`, `PUT /api/config/{id}`
+- **Email:** `GET /api/email/settings`, `PUT /api/email/settings`, `POST /api/email/test`, `GET /api/email/recipients`, `POST /api/email/recipients`, `PUT /api/email/recipients/{id}`, `DELETE /api/email/recipients/{id}`
+- **Reports:** `GET /api/report/settings`, `PUT /api/report/settings`, `GET /api/report/monthly`
+- **Admin Data:** `GET /api/admin/data/audit`, `POST /api/admin/data/clone-day`, `POST /api/admin/data/repair-threshold`, `PUT /api/admin/data/readings/{id}`
 
-Proyek DCEMS **masih dalam tahap bootstrap/dokumentasi**. Belum ada:
-- ❌ Source code yang diimplementasikan (folder `src/` masih kosong)
-- ❌ Database schema yang dibuat (belum ada PostgreSQL database)
-- ❌ Dependency packages yang diinstal (belum ada NuGet/npm packages)
-- ❌ Testing yang dilakukan (no test results yet)
-- ❌ Deployment ke production
-
-**Semua dokumentasi adalah rancangan awal (TBD/To Be Determined)** dan perlu dikonfirmasi sebelum implementasi!
-
-### Implementation Checklist
-
-| Component | Status | Notes |
-|-----------|--------|-------|
-| Bootstrap & Documentation | ✅ DONE | Folder + docs created |
-| Technical Design Deep Dive | ⏸️ TBD | Hardware verification needed |
-| Backend Development | ❌ NOT STARTED | Source code belum ada |
-| Frontend Development | ❌ NOT STARTED | React app belum dibuat |
-| Database Setup | ❌ NOT STARTED | PostgreSQL belum setup |
-| Integration Testing | ❌ NOT STARTED | Belum ada testing |
-| Deployment | ❌ NOT STARTED | Belum deploy ke production |
-
----
-
-## Configuration (Sensor Settings) ⚠️ PERLU DIVERIFIKASI
-
-Konfigurasi sensor berikut masih **belum diverifikasi** terhadap perangkat fisik! Semua nilai di bawah adalah asumsi yang perlu dikonfirmasi.
-
-### Serial Port Configuration
-
-| Parameter | Value | Status |
-|-----------|-------|--------|
-| **Port** | COM3 | ⚠️ PERLU KONFIRMASI |
-| **Baud Rate** | 9600 | ⚠️ PERLU KONFIRMASI |
-| **Data Bits** | 8 | TBD |
-| **Parity** | None (No parity) | TBD |
-| **Stop Bits** | 1 | TBD |
-| **Handshake** | None | TBD |
-
-### Data Format Assumption
-
-```
-*A<Temperature>°C#*B<Humidity>%#
-Contoh: *A25.50#*B60.90#
-- A: Temperature dalam °C (float)
-- B: Humidity dalam % (float)
-```
-
-**⚠️ PENTING:** Format data ini adalah asumsi! Perlu verifikasi terhadap dokumentasi sensor yang sebenarnya sebelum deployment!
-
-### Sampling Configuration
-
-| Parameter | Value | Status |
-|-----------|-------|--------|
-| Target Sampling Interval | 10 detik per sensor | TBD |
-| Daily Snapshot Time | 09:00 WITA (UTC+8) | ✅ Dikonfirmasi |
-
----
-
-## Documentation
-
-Dokumentasi proyek terstruktur menjadi dua kategori:
-
-### Agent Memory Files (WAJIB dibaca sebelum kerja!)
-Lokasi: `.agent/`
-
-- [`PROJECT_RULES.md`](.agent/PROJECT_RULES.md) — Aturan wajib untuk semua agen 🚨
-- [`PROJECT_STATE.md`](.agent/PROJECT_STATE.md) — Status terkini proyek ⭐ START HERE
-- [`TASKS.md`](.agent/TASKS.md) — Roadmap lengkap dengan milestones
-- [`DECISIONS.md`](.agent/DECISIONS.md) — Keputusan teknis yang sudah diambil
-- [`HANDOFF.md`](.agent/HANDOFF.md) — Panduan handoff ke agen berikutnya
-- [`ARCHITECTURE.md`](.agent/ARCHITECTURE.md) — Arsitektur sistem overview
-- [`KNOWN_ISSUES.md`](.agent/KNOWN_ISSUES.md) — Masalah & limitations yang diketahui
-
-### Technical Documentation
-Lokasi: `docs/`
-
-- [`SRS.md`](docs/SRS.md) — Software Requirements Specification
-- [`ERD.md`](docs/ERD.md) — Entity Relationship Diagram untuk database design
-- [`API_SPEC.md`](docs/API_SPEC.md) — REST API specification dengan examples
-- [`DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) — Database schema detail
-- [`DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Deployment guide step-by-step
-- [`TEST_PLAN.md`](docs/TEST_PLAN.md) — Testing plan & strategies
+### SignalR Hub (`http://localhost:5028/sensorHub`)
+- `ReceiveSensorData` — Broadcasts live `{ sensorId, portName, deviceName, temperature, humidity, timestamp, message }`
+- `ReceiveAlert` — Broadcasts newly triggered `AlertLog` payloads
+- `ReceiveAvailablePorts` — Broadcasts COM ports reported by `DCEMS.Worker`
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js 18+](https://nodejs.org/)
+- [PostgreSQL](https://www.postgresql.org/)
 
-Untuk memulai development DCEMS, pastikan Anda memiliki:
+### 1. Database Setup
 
-- [.NET 10 LTS SDK](https://learn.microsoft.com/dotnet/core/install/) (untuk backend)
-- [Node.js 18+](https://nodejs.org/) (untuk frontend)
-- [PostgreSQL 15+](https://www.postgresql.org/download/) (database server)
-- Git
+Ensure PostgreSQL is running and matches the connection string in `backend/DCEMS.Api/appsettings.json` and `backend/DCEMS.Worker/appsettings.json`:
 
-### Clone Repository
-
-```bash
-git clone <repository-url>
-cd monitoring-suhu-drc
+```text
+Host=localhost;Database=drc_db;Username=postgres;Password=postgres
 ```
 
-### Read Documentation First 📖
-
-**PENTING:** Sebelum mulai coding, baca dokumentasi berikut:
-
-1. [`PROJECT_STATE.md`](.agent/PROJECT_STATE.md) — Pahami status proyek saat ini
-2. [`ARCHITECTURE.md`](.agent/ARCHITECTURE.md) — Pahami arsitektur sistem
-3. [`TASKS.md`](.agent/TASKS.md) — Lihat roadmap dan task yang perlu dikerjakan
-4. `.agent/KNOWN_ISSUES.md` — Pelajari masalah yang perlu diperhatikan
-
-### Verify Hardware Configuration ⚠️
-
-Sebelum development dimulai, verifikasi konfigurasi sensor:
-
-```powershell
-# Check if COM3 exists
-Get-PnpDevice | Where-Object {$_.FriendlyName -like "*USB*Serial*" -or $_.InstanceId -like "PORTS\VID_XXXX&PID_XXXX&REV_*"} | Select-Object Name, Status, FriendlyName
-```
-
-Lihat `.agent/DECISIONS.md` untuk detail hardware verification steps.
-
-### Run Development Server (After Implementation)
-
-Setelah source code diimplementasikan:
-
-#### Backend (.NET API + Worker)
+Apply Entity Framework Core migrations:
 
 ```bash
-cd src/DCEMS.API
-dotnet restore
-dotnet run
-
-# Or for production-ready build:
-dotnet publish -c Release -o ../publish/
+dotnet ef database update --project backend/DCEMS.Api
 ```
 
-#### Frontend (React SPA)
+### 2. Run Backend API
 
 ```bash
-cd src/DCEMS-Frontend
+dotnet run --project backend/DCEMS.Api
+```
+
+Default URLs (from `launchSettings.json`): `http://localhost:5028` (HTTP) / `https://localhost:7165;http://localhost:5028` (HTTPS profile).
+
+### 3. Run Serial Worker Service
+
+In a separate terminal:
+
+```bash
+dotnet run --project backend/DCEMS.Worker
+```
+
+The worker connects to `http://localhost:5028/sensorHub` by default (`ApiSettings:HubUrl` in `backend/DCEMS.Worker/appsettings.json`).
+
+### 4. Run Frontend
+
+```bash
+cd DCEMS-Frontend
 npm install
 npm run dev
+```
 
-# Or build for production:
-npm run build
+Vite serves the app at `http://localhost:5173`.
+
+#### Useful Frontend Scripts
+- `npm run build` — Type-check (`tsc -b`) and build production bundle
+- `npm run lint` — Run `oxlint`
+- `npm run preview` — Preview production build locally
+
+---
+
+## Configuration
+
+### Backend (`appsettings.json`)
+- **`DCEMS.Api/appsettings.json`:**
+  - `ConnectionStrings:DefaultConnection` — PostgreSQL connection string
+  - `Cors:AllowedOrigins` — Defaults to `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:4173`
+- **`DCEMS.Worker/appsettings.json`:**
+  - `ConnectionStrings:DefaultConnection` — PostgreSQL connection string
+  - `ApiSettings:HubUrl` — SignalR hub URL (`http://localhost:5028/sensorHub`)
+
+### Frontend (`DCEMS-Frontend/.env.example`)
+Create `DCEMS-Frontend/.env` if overriding the default backend URL:
+
+```env
+VITE_API_BASE_URL=http://localhost:5028/api
+VITE_API_URL=http://localhost:5028
 ```
 
 ---
 
-## Contributing
+## Documentation
 
-Proyek ini masih dalam tahap bootstrap. Untuk kontribusi:
-
-1. **Baca `.agent/PROJECT_RULES.md`** — Pahami aturan wajib
-2. **Review `.agent/PROJECT_STATE.md`** — Cek status terkini
-3. **Buat issue untuk task baru** — Sebelum mulai implementasi
-4. **Ikuti roadmap di `.agent/TASKS.md`** — Jangan skip phases!
-
----
-
-## License & Security
-
-### Security Considerations
-
-- Aplikasi hanya diakses via **LAN/intranet** (tidak ke public internet)
-- Semua API communication akan menggunakan **HTTPS/TLS** di production
-- User credentials disimpan dengan **password hashing** (bcrypt/argon2)
-
-Jika Anda menemukan vulnerability, laporkan melalui [responsibility disclosure channel](TBD).
-
----
-
-## Support & Contact
-
-Untuk pertanyaan mengenai proyek ini:
-
-- Technical Lead: TBD
-- Development Team Email: TBD
-
----
-
-## Quick Links
-
-- [Project Rules](.agent/PROJECT_RULES.md) 🚨 — **Baca dulu sebelum kerja!**
-- [Project State](.agent/PROJECT_STATE.md) ⭐ — Status terkini (START HERE!)
-- [Architecture Overview](.agent/ARCHITECTURE.md) — Sistem architecture
-- [Known Issues](.agent/KNOWN_ISSUES.md) — Masalah yang perlu diperhatikan
-
----
-
-## Version History
-
-| Version | Date | Changes | Status |
-|---------|------|---------|--------|
-| 0.0.1-alpha | 2026-11-20 | Bootstrap & documentation complete | ✅ RELEASED (DOCS ONLY) |
-
----
-
-**Last Updated:** 2026-11-20  
-**Maintained By:** DCEMS Development Team  
-
-> 📌 **Remember:** This project is still in bootstrap mode! No source code exists yet. All documentation is draft/TBD until verified by stakeholders and technical review.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture notes
+- [docs/UI_UX_Wireframes/Wireframes.md](docs/UI_UX_Wireframes/Wireframes.md) — UI/UX wireframes
+- [docs/Microsoft_Graph_Integration.md](docs/Microsoft_Graph_Integration.md) — Graph API integration reference (current email implementation uses SMTP in `SmtpEmailNotificationService`)
