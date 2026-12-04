@@ -556,7 +556,10 @@ const AdminDataMaintenance: React.FC<AdminDataMaintenanceProps> = ({ onOpenRepor
                   Admin Pemeliharaan & Perbaikan Data
                 </h3>
                 <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200">
-                  Day-by-Day Clone & Repair
+                  Day-by-Day Clone &amp; Repair
+                </span>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
+                  Hidden Route: /admin
                 </span>
               </div>
               <p className="text-xs text-slate-500">
@@ -954,7 +957,7 @@ const AdminDataMaintenance: React.FC<AdminDataMaintenanceProps> = ({ onOpenRepor
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-700">
                     1. Pilih 1 Tanggal Hilang yang Ingin Diisi ({audit.missingDates.length} hari
-                    kosong)
+                    hilang tersisa · 1 proses = 1 hari)
                   </span>
                   {cloneTargetDate && (
                     <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 font-mono text-[11px] font-bold text-indigo-800">

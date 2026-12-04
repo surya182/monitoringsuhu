@@ -15,6 +15,10 @@ const PAGE_META: Record<RoutePath, { title: string; subtitle: string }> = {
     title: 'Monitoring Dashboard',
     subtitle: 'Pantauan suhu & kelembapan ruang data center secara real-time',
   },
+  '/sensor-data': {
+    title: 'Data Sensor Harian',
+    subtitle: 'Riwayat pembacaan sensor per hari & pembaruan real-time untuk hari ini',
+  },
   '/sensors': {
     title: 'Manajemen Sensor',
     subtitle: 'Registrasi perangkat, port serial, dan batas threshold',

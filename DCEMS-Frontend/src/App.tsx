@@ -8,12 +8,14 @@ import AdminDataMaintenance from './pages/AdminDataMaintenance';
 import ConfigSettings, { type SettingsTab } from './pages/ConfigSettings';
 import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
+import SensorData from './pages/SensorData';
 import SensorManagement from './pages/SensorManagement';
 import { alertService } from './services/alertService';
 import { signalrService } from './services/signalrService';
 import type { AlertLog, RoutePath } from './types';
 
 function resolveRoute(pathname: string): RoutePath {
+  if (pathname === '/sensor-data') return '/sensor-data';
   if (pathname === '/sensors') return '/sensors';
   if (pathname === '/alerts') return '/alerts';
   if (pathname === '/reports') return '/reports';
@@ -118,6 +120,9 @@ const AppShell: React.FC = () => {
               onNavigate={navigate}
             />
           )}
+          {currentPath === '/sensor-data' && (
+            <SensorData isLiveConnected={isLiveConnected} />
+          )}
           {currentPath === '/sensors' && <SensorManagement />}
           {currentPath === '/alerts' && (
             <AlertLogs
@@ -127,10 +132,7 @@ const AppShell: React.FC = () => {
             />
           )}
           {currentPath === '/reports' && (
-            <Reports
-              onOpenReportSettings={openReportSettings}
-              onOpenAdminData={() => navigate('/admin')}
-            />
+            <Reports onOpenReportSettings={openReportSettings} />
           )}
           {currentPath === '/admin' && (
             <AdminDataMaintenance onOpenReports={() => navigate('/reports')} />

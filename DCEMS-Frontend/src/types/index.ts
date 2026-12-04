@@ -1,4 +1,4 @@
-export type RoutePath = '/' | '/sensors' | '/alerts' | '/reports' | '/admin' | '/settings';
+export type RoutePath = '/' | '/sensor-data' | '/sensors' | '/alerts' | '/reports' | '/admin' | '/settings';
 
 export interface Sensor {
   id: string;
@@ -21,6 +21,62 @@ export interface Reading {
   timestamp: string;
   temperature: number;
   humidity: number;
+}
+
+export type DailyReadingStatus = 'NORMAL' | 'WARNING' | 'CRITICAL';
+
+export interface DailyReadingRow {
+  id: number;
+  timestampUtc: string;
+  dateFormatted: string;
+  timeFormatted: string;
+  temperature: number;
+  humidity: number;
+  isTempAlert: boolean;
+  isHumidityAlert: boolean;
+  status: DailyReadingStatus;
+  isLiveNew?: boolean;
+}
+
+export interface DailyChartPoint {
+  timeFormatted: string;
+  temp: number;
+  hum: number;
+}
+
+export interface DailyReadingSummary {
+  totalReadings: number;
+  alertReadingsCount: number;
+  latestTemp: number | null;
+  latestHumidity: number | null;
+  latestTimeFormatted: string | null;
+  firstTimeFormatted: string | null;
+  avgTemp: number | null;
+  minTemp: number | null;
+  maxTemp: number | null;
+  avgHumidity: number | null;
+  minHumidity: number | null;
+  maxHumidity: number | null;
+}
+
+export interface DailySensorDataResponse {
+  sensorId: string;
+  sensorName: string;
+  serialPort: string;
+  location: string;
+  tempThreshold: number | null;
+  humidityThreshold: number | null;
+  date: string;
+  dateFormatted: string;
+  isToday: boolean;
+  timezoneOffsetHours: number;
+  summary: DailyReadingSummary;
+  chartPoints: DailyChartPoint[];
+  page: number;
+  pageSize: number;
+  totalFilteredCount: number;
+  totalPages: number;
+  items: DailyReadingRow[];
 }
 
 export interface TelemetryPoint {

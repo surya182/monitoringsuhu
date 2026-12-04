@@ -3,11 +3,11 @@ import {
   Activity,
   BellRing,
   Cpu,
-  DatabaseZap,
   FileText,
   LayoutDashboard,
   Radio,
   SlidersHorizontal,
+  TableProperties,
   X,
 } from 'lucide-react';
 import type { RoutePath } from '../../types';
@@ -34,6 +34,12 @@ const MENU_ITEMS: Array<{
     Icon: LayoutDashboard,
   },
   {
+    name: 'Data Sensor',
+    description: 'Data harian & real-time',
+    path: '/sensor-data',
+    Icon: TableProperties,
+  },
+  {
     name: 'Manajemen Sensor',
     description: 'Node & threshold',
     path: '/sensors',
@@ -50,12 +56,6 @@ const MENU_ITEMS: Array<{
     description: 'Formulir PDF bulanan',
     path: '/reports',
     Icon: FileText,
-  },
-  {
-    name: 'Admin Data',
-    description: 'Isi & repair data',
-    path: '/admin',
-    Icon: DatabaseZap,
   },
   {
     name: 'Pengaturan',

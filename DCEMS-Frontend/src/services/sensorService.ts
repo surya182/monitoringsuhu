@@ -1,5 +1,8 @@
 import api from './api';
-import type { Reading, Sensor } from '../types';
+import type { DailySensorDataResponse, Reading, Sensor } from '../types';
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5028/api';
 
 export const DEMO_SENSORS: Sensor[] = [
   {
@@ -89,13 +92,67 @@ export const sensorService = {
 
   getSensorHistory: async (
     id: string,
-    startTime?: string,
-    endTime?: string
-  ): Promise<Reading[]> => {
-    let url = `/sensor/${id}/history`;
-    if (startTime && endTime) {
-      url += `?start_time=${encodeURIComponent(startTime)}&end_time=${encodeURIComponent(endTime)}`;
+    options?: {
+      startTime?: string;
+      endTime?: string;
+      limit?: number;
+      sort?: 'asc' | 'desc';
     }
-    return api.get<Reading[]>(url);
+  ): Promise<Reading[]> => {
+    const params = new URLSearchParams();
+    if (options?.startTime) params.set('start_time', options.startTime);
+    if (options?.endTime) params.set('end_time', options.endTime);
+    if (options?.limit) params.set('limit', String(options.limit));
+    if (options?.sort) params.set('sort', options.sort);
+    const qs = params.toString();
+    return api.get<Reading[]>(`/sensor/${id}/history${qs ? `?${qs}` : ''}`, 10000);
+  },
+
+  getDailyReadings: async (
+    sensorId: string,
+    query: {
+      date?: string;
+      page?: number;
+      pageSize?: number;
+      sort?: 'asc' | 'desc';
+      startTime?: string;
+      endTime?: string;
+      status?: 'all' | 'normal' | 'alert';
+      includeChart?: boolean;
+    } = {}
+  ): Promise<DailySensorDataResponse> => {
+    const params = new URLSearchParams();
+    if (query.date) params.set('date', query.date);
+    if (query.page) params.set('page', String(query.page));
+    if (query.pageSize) params.set('pageSize', String(query.pageSize));
+    if (query.sort) params.set('sort', query.sort);
+    if (query.startTime) params.set('startTime', query.startTime);
+    if (query.endTime) params.set('endTime', query.endTime);
+    if (query.status) params.set('status', query.status);
+    if (query.includeChart !== undefined) {
+      params.set('includeChart', String(query.includeChart));
+    }
+
+    return api.get<DailySensorDataResponse>(
+      `/sensor/${sensorId}/daily?${params.toString()}`,
+      15000
+    );
+  },
+
+  getDailyCsvUrl: (
+    sensorId: string,
+    query: {
+      date?: string;
+      startTime?: string;
+      endTime?: string;
+      status?: 'all' | 'normal' | 'alert';
+    } = {}
+  ): string => {
+    const params = new URLSearchParams();
+    if (query.date) params.set('date', query.date);
+    if (query.startTime) params.set('startTime', query.startTime);
+    if (query.endTime) params.set('endTime', query.endTime);
+    if (query.status) params.set('status', query.status);
+    return `${API_BASE_URL}/sensor/${sensorId}/daily/csv?${params.toString()}`;
   },
 };

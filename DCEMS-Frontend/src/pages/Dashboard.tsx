@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,6 +10,7 @@ import {
   Play,
   Radio,
   RefreshCw,
+  TableProperties,
   Thermometer,
   Usb,
   WifiOff,
@@ -25,6 +26,16 @@ interface DashboardProps {
   alertCount: number;
   isLiveConnected: boolean;
   onNavigate: (path: RoutePath) => void;
+}
+
+interface RealtimeFeedRow {
+  id: string;
+  timestamp: string;
+  portName: string;
+  sensorName: string;
+  temp: number;
+  hum: number;
+  isLive: boolean;
 }
 
 const DEFAULT_SENSOR: Sensor = {
@@ -87,6 +98,8 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [scanningPorts, setScanningPorts] = useState(false);
 
   const [series, setSeries] = useState<TelemetryPoint[]>([]);
+  const [realtimeFeed, setRealtimeFeed] = useState<RealtimeFeedRow[]>([]);
+  const feedIdCounterRef = useRef<number>(1);
   const [liveReading, setLiveReading] = useState<{
     temp: number;
     hum: number;
@@ -132,17 +145,32 @@ const Dashboard: React.FC<DashboardProps> = ({
 
     if (!sensorsRes.isDemo && primary.id && primary.id !== DEFAULT_SENSOR.id) {
       try {
-        const history = await sensorService.getSensorHistory(primary.id);
-        if (history.length > 0) {
-          const recent = history.slice(-20);
+        const recentDesc = await sensorService.getSensorHistory(primary.id, {
+          limit: 50,
+          sort: 'desc',
+        });
+        if (recentDesc.length > 0) {
+          const recentAsc = [...recentDesc].reverse();
+          const chartSlice = recentAsc.slice(-25);
           setSeries(
-            recent.map((r) => ({
+            chartSlice.map((r) => ({
               timestamp: formatTime(new Date(r.timestamp)),
               temp: Number(r.temperature.toFixed(1)),
               hum: Number(r.humidity.toFixed(1)),
             }))
           );
-          const latest = recent[recent.length - 1];
+          setRealtimeFeed(
+            recentDesc.map((r, idx) => ({
+              id: String(r.id ?? `hist-${idx}`),
+              timestamp: formatTime(new Date(r.timestamp)),
+              portName: primary.serialPort,
+              sensorName: primary.name,
+              temp: Number(r.temperature.toFixed(2)),
+              hum: Number(r.humidity.toFixed(2)),
+              isLive: false,
+            }))
+          );
+          const latest = recentDesc[0];
           setLiveReading({
             temp: Number(latest.temperature.toFixed(1)),
             hum: Number(latest.humidity.toFixed(1)),
@@ -157,7 +185,21 @@ const Dashboard: React.FC<DashboardProps> = ({
       }
     }
 
-    setSeries((prev) => (prev.length > 0 ? prev : generateInitialSeries(baseTemp, baseHum)));
+    const fallbackSeries = generateInitialSeries(baseTemp, baseHum);
+    setSeries((prev) => (prev.length > 0 ? prev : fallbackSeries));
+    setRealtimeFeed((prev) =>
+      prev.length > 0
+        ? prev
+        : [...fallbackSeries].reverse().map((pt, idx) => ({
+            id: `sim-init-${idx}`,
+            timestamp: pt.timestamp,
+            portName: primary.serialPort,
+            sensorName: primary.name,
+            temp: pt.temp,
+            hum: pt.hum,
+            isLive: false,
+          }))
+    );
     setLiveReading((prev) =>
       prev.hasReceivedLive
         ? prev
@@ -212,6 +254,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
       setActiveConfig(data);
       setSeries([]);
+      setRealtimeFeed([]);
       setLiveReading((prev) => ({ ...prev, hasReceivedLive: false }));
 
       pushToast({
@@ -273,6 +316,8 @@ const Dashboard: React.FC<DashboardProps> = ({
       const ts = formatTime(new Date(update.timestamp || Date.now()));
       const temp = Number(update.temperature.toFixed(1));
       const hum = Number(update.humidity.toFixed(1));
+      const exactTemp = Number(update.temperature.toFixed(2));
+      const exactHum = Number(update.humidity.toFixed(2));
 
       setLiveReading({
         temp,
@@ -282,8 +327,22 @@ const Dashboard: React.FC<DashboardProps> = ({
       });
 
       setSeries((prev) => [...prev, { timestamp: ts, temp, hum }].slice(-25));
+      setRealtimeFeed((prev) =>
+        [
+          {
+            id: `live-${Date.now()}-${feedIdCounterRef.current++}`,
+            timestamp: ts,
+            portName: update.portName || targetPort || activeConfig?.portName || 'COM1',
+            sensorName: update.deviceName || activeConfig?.deviceName || 'Data Center Sensor',
+            temp: exactTemp,
+            hum: exactHum,
+            isLive: true,
+          },
+          ...prev,
+        ].slice(0, 50)
+      );
     });
-  }, [activeConfig?.portName]);
+  }, [activeConfig?.portName, activeConfig?.deviceName]);
 
   // Listen to live port list broadcasts from Worker via SignalR
   useEffect(() => {
@@ -310,6 +369,20 @@ const Dashboard: React.FC<DashboardProps> = ({
         setSeries((prevSeries) =>
           [...prevSeries, { timestamp: ts, temp: nextT, hum: nextH }].slice(-25)
         );
+        setRealtimeFeed((prevFeed) =>
+          [
+            {
+              id: `sim-${Date.now()}-${feedIdCounterRef.current++}`,
+              timestamp: ts,
+              portName: activeSensor.serialPort,
+              sensorName: activeSensor.name,
+              temp: nextT,
+              hum: nextH,
+              isLive: true,
+            },
+            ...prevFeed,
+          ].slice(0, 50)
+        );
 
         return {
           temp: nextT,
@@ -321,7 +394,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     }, 2800);
 
     return () => window.clearInterval(timer);
-  }, [isLiveConnected, isStreaming, loading]);
+  }, [isLiveConnected, isStreaming, loading, activeSensor.serialPort, activeSensor.name]);
 
   const tempRange = useMemo(() => {
     if (series.length === 0) {
@@ -829,6 +902,155 @@ const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
           <RealtimeChart data={series} tempThreshold={activeSensor.tempThreshold} />
+        </div>
+
+        {/* Real-Time Sensor Data Table Below Graph */}
+        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+                <TableProperties className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    Data Sensor Real-Time
+                  </h4>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      isLiveConnected
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                        : 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isLiveConnected ? 'bg-emerald-500 animate-ping' : 'bg-sky-500'
+                      }`}
+                    />
+                    {isLiveConnected ? 'LIVE' : 'SIMULASI'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Menampilkan {realtimeFeed.length} pembacaan terbaru secara real-time (terbaru di
+                  atas).
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('/sensor-data')}
+              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              Lihat Data Per Hari
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="max-h-80 overflow-x-auto overflow-y-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="sticky top-0 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-200">
+                  <th className="px-5 py-2.5">Waktu</th>
+                  <th className="px-5 py-2.5">Sensor / Port</th>
+                  <th className="px-5 py-2.5">Suhu (°C)</th>
+                  <th className="px-5 py-2.5">Kelembapan (% RH)</th>
+                  <th className="px-5 py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-mono">
+                {realtimeFeed.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-5 py-8 text-center font-sans text-xs text-slate-400"
+                    >
+                      Menunggu data real-time dari sensor...
+                    </td>
+                  </tr>
+                ) : (
+                  realtimeFeed.map((row, idx) => {
+                    const rowTempCrit = row.temp >= activeSensor.tempThreshold + 2;
+                    const rowHumCrit = row.hum >= activeSensor.humidityThreshold + 5;
+                    const rowTempWarn = row.temp >= activeSensor.tempThreshold;
+                    const rowHumWarn = row.hum >= activeSensor.humidityThreshold;
+                    const isCritical = rowTempCrit || rowHumCrit;
+                    const isWarning = !isCritical && (rowTempWarn || rowHumWarn);
+
+                    return (
+                      <tr
+                        key={row.id}
+                        className={`transition-colors ${
+                          idx === 0 && row.isLive
+                            ? 'bg-emerald-50/65'
+                            : isCritical
+                              ? 'bg-rose-50/35 hover:bg-rose-50/60'
+                              : isWarning
+                                ? 'bg-amber-50/35 hover:bg-amber-50/60'
+                                : 'hover:bg-slate-50/70'
+                        }`}
+                      >
+                        <td className="px-5 py-2.5 font-semibold text-slate-700">
+                          <span className="inline-flex items-center gap-1.5">
+                            {row.timestamp}
+                            {idx === 0 && row.isLive && (
+                              <span className="rounded bg-emerald-600 px-1.5 py-0.5 font-sans text-[9px] font-bold uppercase tracking-wider text-white">
+                                BARU
+                              </span>
+                            )}
+                          </span>
+                        </td>
+                        <td className="px-5 py-2.5 font-sans text-slate-600">
+                          <span className="font-medium text-slate-800">{row.sensorName}</span>
+                          <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                            {row.portName}
+                          </span>
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <span
+                            className={
+                              rowTempWarn
+                                ? 'rounded bg-rose-100 px-2 py-0.5 font-bold text-rose-700'
+                                : 'font-semibold text-slate-900'
+                            }
+                          >
+                            {row.temp.toFixed(2)}
+                          </span>
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <span
+                            className={
+                              rowHumWarn
+                                ? 'rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800'
+                                : 'font-semibold text-slate-900'
+                            }
+                          >
+                            {row.hum.toFixed(2)}
+                          </span>
+                        </td>
+                        <td className="px-5 py-2.5 font-sans">
+                          {isCritical ? (
+                            <span className="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                              Kritis
+                            </span>
+                          ) : isWarning ? (
+                            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                              Waspada
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              Normal
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </article>
     </div>
