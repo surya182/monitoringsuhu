@@ -1,0 +1,657 @@
+{
+  "info": {
+    "_postman_id": "d2c4e6f8-1a2b-4c3d-9e5f-dcems20260001",
+    "name": "DCEMS API — Data Center Environmental Monitoring System",
+    "description": "Complete Postman v2.1 endpoint library for DCEMS.Api (.NET 10).\n\nQuick start:\n1. Import this collection (and optionally `DCEMS.postman_environment.json`).\n2. Set `baseUrl` (default: `http://localhost:5028`).\n3. Run `Sensors & Readings -> List Sensors` first — its test script automatically populates `{{sensorId}}` for all sensor, report, and admin requests.\n\nNote: Real-time SignalR hub is available at `{{baseUrl}}/sensorHub` (events: `ReceiveSensorData`, `ReceiveAlert`, `ReceiveAvailablePorts`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5028", "type": "string" },
+    { "key": "sensorId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
+    { "key": "configId", "value": "1", "type": "string" },
+    { "key": "recipientId", "value": "00000000-0000-0000-0000-000000000000", "type": "string" },
+    { "key": "readingId", "value": "1", "type": "string" },
+    { "key": "date", "value": "2026-12-04", "type": "string" },
+    { "key": "startDate", "value": "2026-11-01", "type": "string" },
+    { "key": "endDate", "value": "2026-11-30", "type": "string" },
+    { "key": "sourceDate", "value": "2026-11-17", "type": "string" },
+    { "key": "targetDate", "value": "2026-11-15", "type": "string" },
+    { "key": "year", "value": "2026", "type": "string" },
+    { "key": "month", "value": "11", "type": "string" },
+    { "key": "seed", "value": "123456", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Sensors & Readings",
+      "description": "Manage sensors, query raw or paginated daily readings, export daily CSV, and view threshold alert logs.",
+      "item": [
+        {
+          "name": "List Sensors",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const sensors = pm.response.json();",
+                  "if (Array.isArray(sensors) && sensors.length > 0) {",
+                  "    const primary = sensors.find(s => s.isActive) || sensors[0];",
+                  "    if (primary && primary.id) {",
+                  "        pm.collectionVariables.set('sensorId', primary.id);",
+                  "        console.log('Saved sensorId:', primary.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor"]
+            },
+            "description": "Returns all registered sensors and automatically stores the primary active sensor's ID in `{{sensorId}}`."
+          }
+        },
+        {
+          "name": "Create Sensor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const created = pm.response.json();",
+                  "    if (created && created.id) {",
+                  "        pm.collectionVariables.set('sensorId', created.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Data Center Environmental Sensor\",\n  \"serialPort\": \"COM3\",\n  \"baudRate\": 9600,\n  \"location\": \"DRC Server Room\",\n  \"tempThreshold\": 27.0,\n  \"humidityThreshold\": 60.0,\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor"]
+            }
+          }
+        },
+        {
+          "name": "Update Sensor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{sensorId}}\",\n  \"name\": \"Data Center Environmental Sensor\",\n  \"serialPort\": \"COM3\",\n  \"baudRate\": 9600,\n  \"location\": \"DRC Server Room\",\n  \"tempThreshold\": 27.0,\n  \"humidityThreshold\": 60.0,\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor/{{sensorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor", "{{sensorId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Sensor",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor/{{sensorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor", "{{sensorId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Sensor History (Recent / Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor/{{sensorId}}/history?limit=50&sort=desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor", "{{sensorId}}", "history"],
+              "query": [
+                { "key": "start_time", "value": "2026-12-04T00:00:00Z", "disabled": true },
+                { "key": "end_time", "value": "2026-12-04T23:59:59Z", "disabled": true },
+                { "key": "limit", "value": "50" },
+                { "key": "sort", "value": "desc", "description": "asc | desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Daily Sensor Data (Paginated + Chart)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor/{{sensorId}}/daily?date={{date}}&page=1&pageSize=50&sort=desc&status=all&includeChart=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor", "{{sensorId}}", "daily"],
+              "query": [
+                { "key": "date", "value": "{{date}}", "description": "Local date yyyy-MM-dd (defaults to today)" },
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "50", "description": "10..500" },
+                { "key": "sort", "value": "desc", "description": "desc | asc" },
+                { "key": "startTime", "value": "00:00", "disabled": true, "description": "Optional HH:mm" },
+                { "key": "endTime", "value": "23:59", "disabled": true, "description": "Optional HH:mm" },
+                { "key": "status", "value": "all", "description": "all | normal | alert" },
+                { "key": "includeChart", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export Daily Sensor Data CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor/{{sensorId}}/daily/csv?date={{date}}&status=all",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor", "{{sensorId}}", "daily", "csv"],
+              "query": [
+                { "key": "date", "value": "{{date}}" },
+                { "key": "startTime", "value": "00:00", "disabled": true },
+                { "key": "endTime", "value": "23:59", "disabled": true },
+                { "key": "status", "value": "all", "description": "all | normal | alert" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Alert Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sensor/alerts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sensor", "alerts"],
+              "query": [
+                { "key": "severity", "value": "CRITICAL", "disabled": true, "description": "WARNING | CRITICAL" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Device & Serial Config",
+      "description": "Manage serial COM port configurations and inspect detected Worker ports.",
+      "item": [
+        {
+          "name": "List Device Configs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const configs = pm.response.json();",
+                  "if (Array.isArray(configs) && configs.length > 0) {",
+                  "    const active = configs.find(c => c.isActive) || configs[0];",
+                  "    if (active && active.id) {",
+                  "        pm.collectionVariables.set('configId', String(active.id));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/config",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "config"]
+            }
+          }
+        },
+        {
+          "name": "Get Available Serial Ports & Worker Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/config/ports",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "config", "ports"]
+            }
+          }
+        },
+        {
+          "name": "Select Active Serial Port",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portName\": \"COM3\",\n  \"deviceName\": \"Data Center Sensor (COM3)\",\n  \"baudRate\": 9600,\n  \"dataBits\": 8,\n  \"parity\": 0,\n  \"stopBits\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/config/select-port",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "config", "select-port"]
+            }
+          }
+        },
+        {
+          "name": "Create Device Config",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceName\": \"DRC Server Room Sensor\",\n  \"portName\": \"COM3\",\n  \"baudRate\": 9600,\n  \"dataBits\": 8,\n  \"parity\": 0,\n  \"stopBits\": 1,\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/config",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "config"]
+            }
+          }
+        },
+        {
+          "name": "Update Device Config",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{configId}},\n  \"deviceName\": \"DRC Server Room Sensor\",\n  \"portName\": \"COM3\",\n  \"baudRate\": 9600,\n  \"dataBits\": 8,\n  \"parity\": 0,\n  \"stopBits\": 1,\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/config/{{configId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "config", "{{configId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Reports",
+      "description": "Monthly monitoring form data and PDF report template settings.",
+      "item": [
+        {
+          "name": "Get Report Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/report/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "report", "settings"]
+            }
+          }
+        },
+        {
+          "name": "Update Report Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentNumber\": \"TAS/STI/FK/05/03\",\n  \"effectiveDate\": \"09-05-2022\",\n  \"revision\": \"6\",\n  \"pageLabel\": \"1 dari 1\",\n  \"formLabel\": \"FORMULIR KERJA\",\n  \"documentTitle\": \"MONITORING SUHU RUANGAN SERVER\",\n  \"footerTagline\": \"Andal Melayani\",\n  \"logoDataUrl\": null,\n  \"clearLogo\": false,\n  \"leftSignatoryTitle\": \"Junior System Administrator,\",\n  \"leftSignatoryName\": \"I GST. NGR. SURYA ADIPUTRA\",\n  \"leftSignatorySignatureDataUrl\": null,\n  \"clearLeftSignature\": false,\n  \"rightSignatoryTitle\": \"Data Center Infrastructure Sub Dept. Head,\",\n  \"rightSignatoryName\": \"BAGUS NUGROHO SAPUTRO\",\n  \"rightSignatorySignatureDataUrl\": null,\n  \"clearRightSignature\": false,\n  \"timezoneOffsetHours\": 8\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/report/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "report", "settings"]
+            }
+          }
+        },
+        {
+          "name": "Get Monthly Report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/report/monthly?year={{year}}&month={{month}}&sensorId={{sensorId}}&mode=first&targetHour=9&targetMinute=0&includeEmptyDays=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "report", "monthly"],
+              "query": [
+                { "key": "year", "value": "{{year}}" },
+                { "key": "month", "value": "{{month}}" },
+                { "key": "sensorId", "value": "{{sensorId}}" },
+                { "key": "mode", "value": "first", "description": "first | target | latest | average" },
+                { "key": "targetHour", "value": "9" },
+                { "key": "targetMinute", "value": "0" },
+                { "key": "includeEmptyDays", "value": "false" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Email Notifications",
+      "description": "SMTP configuration, test email dispatch, and recipient management.",
+      "item": [
+        {
+          "name": "Get Email Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/email/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "email", "settings"]
+            }
+          }
+        },
+        {
+          "name": "Update Email Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isEnabled\": true,\n  \"smtpHost\": \"smtp.office365.com\",\n  \"smtpPort\": 587,\n  \"useSsl\": true,\n  \"useAuthentication\": true,\n  \"smtpUsername\": \"dcems-alert@company.com\",\n  \"smtpPassword\": \"\",\n  \"clearPassword\": false,\n  \"senderEmail\": \"dcems-alert@company.com\",\n  \"senderName\": \"DCEMS Monitoring System\",\n  \"cooldownMinutes\": 15,\n  \"notifyOnWarning\": true,\n  \"notifyOnCritical\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/email/settings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "email", "settings"]
+            }
+          }
+        },
+        {
+          "name": "Send Test Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"testRecipient\": \"admin@company.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/email/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "email", "test"]
+            }
+          }
+        },
+        {
+          "name": "List Email Recipients",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const recipients = pm.response.json();",
+                  "if (Array.isArray(recipients) && recipients.length > 0 && recipients[0].id) {",
+                  "    pm.collectionVariables.set('recipientId', recipients[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/email/recipients",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "email", "recipients"]
+            }
+          }
+        },
+        {
+          "name": "Create Email Recipient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const created = pm.response.json();",
+                  "    if (created && created.id) {",
+                  "        pm.collectionVariables.set('recipientId', created.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DRC Operator\",\n  \"email\": \"operator@company.com\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/email/recipients",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "email", "recipients"]
+            }
+          }
+        },
+        {
+          "name": "Update Email Recipient",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DRC Operator (Primary)\",\n  \"email\": \"operator@company.com\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/email/recipients/{{recipientId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "email", "recipients", "{{recipientId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Email Recipient",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/email/recipients/{{recipientId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "email", "recipients", "{{recipientId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Admin Data Maintenance",
+      "description": "Audit missing dates & out-of-threshold readings, clone 1 whole source day into 1 missing target day, repair out-of-threshold readings, and edit individual readings.",
+      "item": [
+        {
+          "name": "Audit Sensor Data Range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/data/audit?sensorId={{sensorId}}&startDate={{startDate}}&endDate={{endDate}}&minTemp=16&maxTemp=27&minHumidity=35&maxHumidity=60",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "data", "audit"],
+              "query": [
+                { "key": "sensorId", "value": "{{sensorId}}" },
+                { "key": "startDate", "value": "{{startDate}}" },
+                { "key": "endDate", "value": "{{endDate}}" },
+                { "key": "minTemp", "value": "16" },
+                { "key": "maxTemp", "value": "27" },
+                { "key": "minHumidity", "value": "35" },
+                { "key": "maxHumidity", "value": "60" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Clone Whole Day (Dry Run Preview)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sensorId\": \"{{sensorId}}\",\n  \"sourceDate\": \"{{sourceDate}}\",\n  \"targetDate\": \"{{targetDate}}\",\n  \"dryRun\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/data/clone-day",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "data", "clone-day"]
+            },
+            "description": "Previews copying 1 whole source day verbatim into 1 missing target day without writing to the database."
+          }
+        },
+        {
+          "name": "Clone Whole Day (Apply)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sensorId\": \"{{sensorId}}\",\n  \"sourceDate\": \"{{sourceDate}}\",\n  \"targetDate\": \"{{targetDate}}\",\n  \"dryRun\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/data/clone-day",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "data", "clone-day"]
+            },
+            "description": "Copies all readings from sourceDate verbatim onto targetDate (fails if targetDate already has data)."
+          }
+        },
+        {
+          "name": "Repair Out-of-Threshold Data (Dry Run Preview)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.seedUsed) {",
+                  "        pm.collectionVariables.set('seed', String(body.seedUsed));",
+                  "        console.log('Saved seed:', body.seedUsed);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sensorId\": \"{{sensorId}}\",\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\",\n  \"minTemp\": 16.0,\n  \"maxTemp\": 27.0,\n  \"minHumidity\": 35.0,\n  \"maxHumidity\": 60.0,\n  \"targetMinTemp\": 17.8,\n  \"targetMaxTemp\": 19.5,\n  \"targetMinHumidity\": 56.5,\n  \"targetMaxHumidity\": 59.5,\n  \"maxTempStep\": 0.3,\n  \"maxHumidityStep\": 1.2,\n  \"repairTemperature\": true,\n  \"repairHumidity\": true,\n  \"cleanRelatedAlerts\": false,\n  \"dryRun\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/data/repair-threshold",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "data", "repair-threshold"]
+            }
+          }
+        },
+        {
+          "name": "Repair Out-of-Threshold Data (Apply with Preview Seed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sensorId\": \"{{sensorId}}\",\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\",\n  \"minTemp\": 16.0,\n  \"maxTemp\": 27.0,\n  \"minHumidity\": 35.0,\n  \"maxHumidity\": 60.0,\n  \"targetMinTemp\": 17.8,\n  \"targetMaxTemp\": 19.5,\n  \"targetMinHumidity\": 56.5,\n  \"targetMaxHumidity\": 59.5,\n  \"maxTempStep\": 0.3,\n  \"maxHumidityStep\": 1.2,\n  \"repairTemperature\": true,\n  \"repairHumidity\": true,\n  \"cleanRelatedAlerts\": false,\n  \"seed\": {{seed}},\n  \"dryRun\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/data/repair-threshold",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "data", "repair-threshold"]
+            }
+          }
+        },
+        {
+          "name": "Update Single Reading",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temperature\": 18.80,\n  \"humidity\": 58.40\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/data/readings/{{readingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "data", "readings", "{{readingId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Diagnostics & OpenAPI",
+      "item": [
+        {
+          "name": "Get OpenAPI Spec (Dev Only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/openapi/v1.json",
+              "host": ["{{baseUrl}}"],
+              "path": ["openapi", "v1.json"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
